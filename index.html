@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тренажер заокруглення десяткових дробів</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        /* Стилізація інпутів для цифр */
+        .digit-input {
+            width: 3rem;
+            height: 3.75rem;
+            text-align: center;
+            font-size: 1.75rem;
+            font-weight: 700;
+            border-radius: 0.75rem;
+            border: 2px solid #cbd5e1;
+            background-color: #ffffff;
+            transition: all 0.2s ease;
+        }
+        .digit-input:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
+        }
+        .digit-input.whole-part {
+            width: 5rem;
+        }
+        /* Виділення активних комірок відповідно до вибору учня */
+        .digit-input.active-cell {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        .digit-input.inactive-cell {
+            background-color: #f1f5f9;
+            border-color: #e2e8f0;
+            color: #94a3b8;
+        }
+        /* Стани перевірки */
+        .correct-border {
+            border-color: #16a34a !important;
+            background-color: #f0fdf4 !important;
+            color: #15803d !important;
+        }
+        .error-border {
+            border-color: #dc2626 !important;
+            background-color: #fef2f2 !important;
+            color: #b91c1c !important;
+        }
+        .algo-btn {
+            transition: all 0.15s ease;
+        }
+        .algo-btn.selected {
+            background-color: #2563eb;
+            color: #ffffff;
+            border-color: #1d4ed8;
+            box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.25);
+        }
+        .algo-btn.correct-btn {
+            background-color: #16a34a !important;
+            color: #ffffff !important;
+            border-color: #15803d !important;
+        }
+        .algo-btn.error-btn {
+            background-color: #dc2626 !important;
+            color: #ffffff !important;
+            border-color: #b91c1c !important;
+        }
+        /* Інтерактивний роздільник у вихідному числі */
+        .source-digit {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.25rem 0.15rem;
+            border-radius: 0.375rem;
+            cursor: pointer;
+            transition: background-color 0.15s;
+        }
+        .source-digit:hover {
+            background-color: #e2e8f0;
+        }
+        .cut-line {
+            display: inline-block;
+            width: 4px;
+            height: 2.5rem;
+            background-color: #ef4444;
+            margin: 0 4px;
+            border-radius: 2px;
+            vertical-align: middle;
+            animation: pulseCut 1.5s infinite;
+        }
+        @keyframes pulseCut {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-4 sm:p-6">
+
+    <!-- Верхня панель: Навігація за рівнями та рахунок -->
+    <header class="w-full max-w-5xl bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center justify-center gap-2" id="level-selector">
+            <button data-level="tenths" class="level-btn px-4 py-2.5 rounded-xl font-semibold text-sm sm:text-base border-2 border-blue-600 bg-blue-600 text-white transition">
+                До десятих
+            </button>
+            <button data-level="hundredths" class="level-btn px-4 py-2.5 rounded-xl font-semibold text-sm sm:text-base border-2 border-slate-200 text-slate-700 hover:border-blue-400 transition">
+                До сотих
+            </button>
+            <button data-level="thousandths" class="level-btn px-4 py-2.5 rounded-xl font-semibold text-sm sm:text-base border-2 border-slate-200 text-slate-700 hover:border-blue-400 transition">
+                До тисячних
+            </button>
+            <button data-level="mix" class="level-btn px-4 py-2.5 rounded-xl font-semibold text-sm sm:text-base border-2 border-slate-200 text-slate-700 hover:border-blue-400 transition">
+                Мікс
+            </button>
+        </div>
+
+        <div class="flex items-center gap-4 bg-slate-100 px-4 py-2 rounded-xl border border-slate-200">
+            <div class="text-sm font-semibold text-slate-500 uppercase tracking-wider">Виконано:</div>
+            <div class="text-xl font-extrabold text-blue-600" id="score-display">0</div>
+        </div>
+    </header>
+
+    <!-- Основна робоча зона -->
+    <main class="w-full max-w-5xl my-auto py-6 flex flex-col gap-6">
+        
+        <!-- Завдання (Завжди чітко вказує розряд) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 text-center">
+            <span class="text-slate-500 font-semibold text-base sm:text-lg uppercase tracking-wide">Завдання:</span>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1" id="task-instruction">
+                Заокругли дріб до <span class="text-blue-600 underline decoration-blue-300 decoration-4 underline-offset-4" id="target-place-text">десятих</span>
+            </h1>
+        </div>
+
+        <!-- Блок алгоритмічних кроків (Фокус уваги) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Крок 1: Кількість знаків після коми -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col items-center justify-between gap-3" id="step1-card">
+                <div class="flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center text-sm">1</span>
+                    <h2 class="font-bold text-slate-800 text-lg">Скільки цифр після коми залишити?</h2>
+                </div>
+                <div class="flex gap-3 w-full justify-center mt-1" id="digits-count-group">
+                    <button type="button" data-count="1" class="algo-btn count-btn flex-1 max-w-[5rem] py-3 rounded-xl border-2 border-slate-200 font-extrabold text-xl text-slate-700 hover:border-blue-400">1</button>
+                    <button type="button" data-count="2" class="algo-btn count-btn flex-1 max-w-[5rem] py-3 rounded-xl border-2 border-slate-200 font-extrabold text-xl text-slate-700 hover:border-blue-400">2</button>
+                    <button type="button" data-count="3" class="algo-btn count-btn flex-1 max-w-[5rem] py-3 rounded-xl border-2 border-slate-200 font-extrabold text-xl text-slate-700 hover:border-blue-400">3</button>
+                </div>
+            </div>
+
+            <!-- Крок 2: Що робимо з останньою цифрою -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col items-center justify-between gap-3" id="step2-card">
+                <div class="flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center text-sm">2</span>
+                    <h2 class="font-bold text-slate-800 text-lg text-center">Що буде з цифрою перед відкиданням?</h2>
+                </div>
+                <div class="flex gap-3 w-full justify-center mt-1" id="action-type-group">
+                    <button type="button" data-action="keep" class="algo-btn action-btn flex-1 py-3 px-4 rounded-xl border-2 border-slate-200 font-bold text-base sm:text-lg text-slate-700 hover:border-blue-400">
+                        Без змін
+                    </button>
+                    <button type="button" data-action="plus1" class="algo-btn action-btn flex-1 py-3 px-4 rounded-xl border-2 border-slate-200 font-bold text-base sm:text-lg text-slate-700 hover:border-blue-400">
+                        Збільшити на 1 (+1)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Крок 3: Робочий рядок (Дріб -> Візуальне відокремлення -> Комірки для запису) -->
+        <div class="bg-white rounded-2xl shadow-md border-2 border-slate-200 p-6 sm:p-8 flex flex-col items-center gap-4">
+            <div class="w-full flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-400 uppercase tracking-wider px-2">
+                <span>Натисни між цифрами, щоб відділити</span>
+                <span>Запиши результат</span>
+            </div>
+
+            <!-- Єдиний робочий рядок -->
+            <div class="w-full overflow-x-auto py-2">
+                <div class="flex items-center justify-center gap-3 sm:gap-4 min-w-max mx-auto">
+                    
+                    <!-- Вихідний десятковий дріб з інтерактивним роздільником -->
+                    <div id="source-number-container" class="bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-2.5 text-3xl sm:text-4xl font-extrabold text-slate-800 tracking-wide select-none flex items-center shadow-inner" title="Клікни між цифрами після коми, щоб поставити риску відділення">
+                        <!-- Генерується через JS -->
+                    </div>
+
+                    <!-- Знак наближеного дорівнює -->
+                    <div class="text-3xl sm:text-4xl font-extrabold text-blue-600 px-1 select-none">
+                        ≈
+                    </div>
+
+                    <!-- Поле цілої частини -->
+                    <div class="flex flex-col items-center">
+                        <input type="text" inputmode="numeric" id="input-whole" maxlength="4" placeholder="?" class="digit-input whole-part" aria-label="Ціла частина">
+                    </div>
+
+                    <!-- Десяткова кома -->
+                    <div class="text-4xl font-extrabold text-slate-800 self-end pb-1 select-none">
+                        ,
+                    </div>
+
+                    <!-- 5 комірок для дробової частини (більше ніж 3 для всіх варіантів) -->
+                    <div class="flex items-center gap-2" id="decimal-cells-container">
+                        <input type="text" inputmode="numeric" maxlength="1" data-idx="0" class="digit-input decimal-cell" aria-label="Десяті">
+                        <input type="text" inputmode="numeric" maxlength="1" data-idx="1" class="digit-input decimal-cell" aria-label="Соті">
+                        <input type="text" inputmode="numeric" maxlength="1" data-idx="2" class="digit-input decimal-cell" aria-label="Тисячні">
+                        <input type="text" inputmode="numeric" maxlength="1" data-idx="3" class="digit-input decimal-cell" aria-label="Десятитисячні">
+                        <input type="text" inputmode="numeric" maxlength="1" data-idx="4" class="digit-input decimal-cell" aria-label="Стотисячні">
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Повідомлення зворотного зв'язку -->
+            <div id="feedback-box" class="h-8 flex items-center justify-center text-base sm:text-lg font-bold transition-all opacity-0">
+                <!-- Текст результату -->
+            </div>
+
+            <!-- Кнопки дій -->
+            <div class="flex items-center justify-center gap-4 w-full mt-2">
+                <button type="button" id="check-btn" class="px-8 py-3.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-lg rounded-xl shadow-md transition">
+                    Перевірити
+                </button>
+                <button type="button" id="next-btn" class="hidden px-8 py-3.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-lg rounded-xl shadow-md transition">
+                    Наступний приклад →
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Підвал (мінімалістичний) -->
+    <footer class="w-full max-w-5xl text-center text-slate-400 text-xs py-2">
+        Алгоритмічний тренажер • Використовуй клавішу Enter для перевірки
+    </footer>
+
+    <script>
+        // --- СТАН ДОДАТКУ ---
+        const state = {
+            level: 'tenths', // 'tenths', 'hundredths', 'thousandths', 'mix'
+            score: 0,
+            currentTask: null,
+            selectedCount: null, // 1, 2 або 3
+            selectedAction: null, // 'keep' або 'plus1'
+            userCutPosition: null, // Позиція візуальної риски після коми (1, 2, 3...)
+            isSolved: false
+        };
+
+        // Словник назв розрядів
+        const PLACE_NAMES = {
+            1: 'десятих',
+            2: 'сотих',
+            3: 'тисячних'
+        };
+
+        // --- ЕЛЕМЕНТИ DOM ---
+        const levelBtns = document.querySelectorAll('.level-btn');
+        const scoreDisplay = document.getElementById('score-display');
+        const targetPlaceText = document.getElementById('target-place-text');
+        const countBtns = document.querySelectorAll('.count-btn');
+        const actionBtns = document.querySelectorAll('.action-btn');
+        const sourceContainer = document.getElementById('source-number-container');
+        const inputWhole = document.getElementById('input-whole');
+        const decimalCells = document.querySelectorAll('.decimal-cell');
+        const feedbackBox = document.getElementById('feedback-box');
+        const checkBtn = document.getElementById('check-btn');
+        const nextBtn = document.getElementById('next-btn');
+
+        // --- ГЕНЕРАЦІЯ ЗАВДАННЯ ---
+        function generateTask() {
+            // Визначаємо розряд (1 - десяті, 2 - соті, 3 - тисячні)
+            let targetDecimals = 1;
+            if (state.level === 'tenths') targetDecimals = 1;
+            else if (state.level === 'hundredths') targetDecimals = 2;
+            else if (state.level === 'thousandths') targetDecimals = 3;
+            else if (state.level === 'mix') {
+                targetDecimals = Math.floor(Math.random() * 3) + 1;
+            }
+
+            // Генеруємо цілу частину (від 0 до 45)
+            const wholePart = Math.floor(Math.random() * 46);
+
+            // Генеруємо дробову частину: завжди робимо 4 або 5 знаків після коми,
+            // щоб було що відкидати навіть для тисячних (3 знаки).
+            const totalDecimalDigits = targetDecimals === 3 ? 5 : (Math.floor(Math.random() * 2) + 4);
+            
+            let decDigits = [];
+            for (let i = 0; i < totalDecimalDigits; i++) {
+                // Періодично генеруємо 9 для відпрацювання переходу через розряд (напр. 2,96 -> 3,0)
+                if (i === targetDecimals - 1 && Math.random() < 0.2) {
+                    decDigits.push(9);
+                } else {
+                    decDigits.push(Math.floor(Math.random() * 10));
+                }
+            }
+            // Остання цифра не повинна бути 0, щоб дріб виглядав природно
+            if (decDigits[decDigits.length - 1] === 0) {
+                decDigits[decDigits.length - 1] = Math.floor(Math.random() * 8) + 1;
+            }
+
+            // Визначаємо цифру, що стоїть одразу після межі відкидання
+            const nextDigit = decDigits[targetDecimals];
+            const requiredAction = nextDigit >= 5 ? 'plus1' : 'keep';
+
+            // Обчислюємо правильну відповідь математично точно через масив цифр
+            let ansWhole = wholePart;
+            let ansDec = decDigits.slice(0, targetDecimals);
+
+            if (requiredAction === 'plus1') {
+                let carry = 1;
+                for (let i = ansDec.length - 1; i >= 0; i--) {
+                    let sum = ansDec[i] + carry;
+                    if (sum === 10) {
+                        ansDec[i] = 0;
+                        carry = 1;
+                    } else {
+                        ansDec[i] = sum;
+                        carry = 0;
+                        break;
+                    }
+                }
+                if (carry === 1) {
+                    ansWhole += 1;
+                }
+            }
+
+            state.currentTask = {
+                wholePart: wholePart.toString(),
+                decDigits: decDigits, // масив чисел
+                targetDecimals: targetDecimals, // 1, 2 або 3
+                requiredAction: requiredAction, // 'keep' або 'plus1'
+                expectedWhole: ansWhole.toString(),
+                expectedDec: ansDec.map(String) // масив рядків довжиною targetDecimals
+            };
+
+            resetUIForNewTask();
+        }
+
+        // --- ОНОВЛЕННЯ ІНТЕРФЕЙСУ ПІД НОВЕ ЗАВДАННЯ ---
+        function resetUIForNewTask() {
+            state.selectedCount = null;
+            state.selectedAction = null;
+            state.userCutPosition = null;
+            state.isSolved = false;
+
+            // Оновлюємо текст завдання
+            targetPlaceText.textContent = PLACE_NAMES[state.currentTask.targetDecimals];
+
+            // Скидаємо кнопки вибору
+            countBtns.forEach(btn => {
+                btn.classList.remove('selected', 'correct-btn', 'error-btn');
+                btn.disabled = false;
+            });
+            actionBtns.forEach(btn => {
+                btn.classList.remove('selected', 'correct-btn', 'error-btn');
+                btn.disabled = false;
+            });
+
+            // Рендеримо вихідне число
+            renderSourceNumber();
+
+            // Очищуємо інпути
+            inputWhole.value = '';
+            inputWhole.classList.remove('correct-border', 'error-border');
+            inputWhole.disabled = false;
+
+            decimalCells.forEach(cell => {
+                cell.value = '';
+                cell.classList.remove('correct-border', 'error-border', 'active-cell', 'inactive-cell');
+                cell.disabled = false;
+            });
+
+            // Ховаємо фідбек, показуємо кнопку перевірки
+            feedbackBox.classList.add('opacity-0');
+            feedbackBox.textContent = '';
+            checkBtn.classList.remove('hidden');
+            nextBtn.classList.add('hidden');
+        }
+
+        // --- ВІЗУАЛІЗАЦІЯ ВИХІДНОГО ДРОБУ З МОЖЛИВІСТЮ РОЗДІЛЕННЯ ---
+        function renderSourceNumber() {
+            sourceContainer.innerHTML = '';
+
+            // Ціла частина
+            const wholeSpan = document.createElement('span');
+            wholeSpan.textContent = state.currentTask.wholePart;
+            wholeSpan.className = 'px-1';
+            sourceContainer.appendChild(wholeSpan);
+
+            // Кома
+            const commaSpan = document.createElement('span');
+            commaSpan.textContent = ',';
+            commaSpan.className = 'pr-1 text-blue-600';
+            sourceContainer.appendChild(commaSpan);
+
+            // Цифри після коми (клікабельні для встановлення лінії розрізу)
+            state.currentTask.decDigits.forEach((digit, index) => {
+                const digitEl = document.createElement('span');
+                digitEl.textContent = digit;
+                digitEl.className = 'source-digit';
+                digitEl.dataset.pos = index + 1;
+
+                // При кліку на цифру ставимо риску відкидання ПІСЛЯ неї
+                digitEl.addEventListener('click', () => {
+                    if (state.isSolved) return;
+                    state.userCutPosition = index + 1;
+                    renderSourceNumber();
+                });
+
+                sourceContainer.appendChild(digitEl);
+
+                // Якщо користувач поставив риску після цієї цифри — малюємо червону лінію
+                if (state.userCutPosition === index + 1) {
+                    const cutLine = document.createElement('span');
+                    cutLine.className = 'cut-line';
+                    sourceContainer.appendChild(cutLine);
+                }
+            });
+        }
+
+        // --- ОБРОБКА ВИБОРУ КРОКІВ АЛГОРИТМУ ---
+        countBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (state.isSolved) return;
+                const count = parseInt(btn.dataset.count);
+                state.selectedCount = count;
+
+                // Оновлюємо вигляд кнопок
+                countBtns.forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+
+                // Автоматично підсвічуємо відповідну кількість комірок після коми (допомога для фокусування)
+                decimalCells.forEach((cell, idx) => {
+                    cell.classList.remove('active-cell', 'inactive-cell');
+                    if (idx < count) {
+                        cell.classList.add('active-cell');
+                    } else {
+                        cell.classList.add('inactive-cell');
+                    }
+                });
+
+                // Якщо учень ще не поставив риску вручну, синхронізуємо її з вибором кількості цифр
+                state.userCutPosition = count;
+                renderSourceNumber();
+            });
+        });
+
+        actionBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (state.isSolved) return;
+                state.selectedAction = btn.dataset.action;
+
+                actionBtns.forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+            });
+        });
+
+        // --- ЗРУЧНИЙ ВВІД З КЛАВІАТУРИ (АВТОПЕРЕХІД МІЖ КОМІРКАМИ) ---
+        inputWhole.addEventListener('input', (e) => {
+            e.target.value = e.target.value.replace(/[^0-9]/g, '');
+        });
+
+        inputWhole.addEventListener('keydown', (e) => {
+            if (e.key === ',' || e.key === '.') {
+                e.preventDefault();
+                decimalCells[0].focus();
+            } else if (e.key === 'Enter') {
+                checkAnswer();
+            }
+        });
+
+        decimalCells.forEach((cell, index) => {
+            cell.addEventListener('input', (e) => {
+                // Дозволяємо тільки одну цифру
+                const val = e.target.value.replace(/[^0-9]/g, '');
+                e.target.value = val.slice(-1);
+
+                // Автоперехід на наступну комірку, якщо введена цифра
+                if (e.target.value !== '' && index < decimalCells.length - 1) {
+                    // Переходимо далі, якщо це в межах обраної кількості знаків або якщо кількість ще не обрана
+                    if (!state.selectedCount || index + 1 < state.selectedCount) {
+                        decimalCells[index + 1].focus();
+                    }
+                }
+            });
+
+            cell.addEventListener('keydown', (e) => {
+                if (e.key === 'Backspace' && e.target.value === '' && index > 0) {
+                    decimalCells[index - 1].focus();
+                } else if (e.key === 'Backspace' && e.target.value === '' && index === 0) {
+                    inputWhole.focus();
+                } else if (e.key === 'Enter') {
+                    checkAnswer();
+                }
+            });
+        });
+
+        // --- ПЕРЕВІРКА ВІДПОВІДІ ---
+        function showFeedback(text, isSuccess) {
+            feedbackBox.textContent = text;
+            feedbackBox.classList.remove('opacity-0', 'text-emerald-600', 'text-red-600', 'text-amber-600');
+            if (isSuccess === true) {
+                feedbackBox.classList.add('text-emerald-600');
+            } else if (isSuccess === false) {
+                feedbackBox.classList.add('text-red-600');
+            } else {
+                feedbackBox.classList.add('text-amber-600');
+            }
+        }
+
+        function checkAnswer() {
+            if (state.isSolved) return;
+
+            // 1. Перевіряємо, чи обрані обидва кроки алгоритму
+            if (state.selectedCount === null) {
+                showFeedback('Крок 1: Обери, скільки цифр після коми залишити!', null);
+                return;
+            }
+            if (state.selectedAction === null) {
+                showFeedback('Крок 2: Обери, що буде з цифрою перед відкиданням!', null);
+                return;
+            }
+
+            let allCorrect = true;
+
+            // Перевірка Кроку 1 (Кількість знаків)
+            const isCountCorrect = state.selectedCount === state.currentTask.targetDecimals;
+            countBtns.forEach(btn => {
+                const cnt = parseInt(btn.dataset.count);
+                btn.classList.remove('correct-btn', 'error-btn');
+                if (cnt === state.selectedCount) {
+                    btn.classList.add(isCountCorrect ? 'correct-btn' : 'error-btn');
+                }
+            });
+            if (!isCountCorrect) allCorrect = false;
+
+            // Перевірка Кроку 2 (Дія з цифрою)
+            const isActionCorrect = state.selectedAction === state.currentTask.requiredAction;
+            actionBtns.forEach(btn => {
+                const act = btn.dataset.action;
+                btn.classList.remove('correct-btn', 'error-btn');
+                if (act === state.selectedAction) {
+                    btn.classList.add(isActionCorrect ? 'correct-btn' : 'error-btn');
+                }
+            });
+            if (!isActionCorrect) allCorrect = false;
+
+            // Перевірка цілої частини
+            const userWhole = inputWhole.value.trim();
+            const isWholeCorrect = userWhole !== '' && parseInt(userWhole, 10) === parseInt(state.currentTask.expectedWhole, 10);
+            inputWhole.classList.remove('correct-border', 'error-border');
+            inputWhole.classList.add(isWholeCorrect ? 'correct-border' : 'error-border');
+            if (!isWholeCorrect) allCorrect = false;
+
+            // Перевірка комірок після коми
+            const targetLen = state.currentTask.targetDecimals;
+            decimalCells.forEach((cell, idx) => {
+                cell.classList.remove('correct-border', 'error-border');
+                const val = cell.value.trim();
+
+                if (idx < targetLen) {
+                    // Ця комірка має бути заповнена правильною цифрою
+                    if (val === state.currentTask.expectedDec[idx]) {
+                        cell.classList.add('correct-border');
+                    } else {
+                        cell.classList.add('error-border');
+                        allCorrect = false;
+                    }
+                } else {
+                    // Зайві комірки мають бути порожніми!
+                    if (val !== '') {
+                        cell.classList.add('error-border');
+                        allCorrect = false;
+                    }
+                }
+            });
+
+            // Підсумок перевірки
+            if (allCorrect) {
+                state.isSolved = true;
+                state.score += 1;
+                scoreDisplay.textContent = state.score;
+
+                showFeedback('Чудово! Усі кроки виконано правильно!', true);
+
+                // Блокуємо зміну відповіді
+                inputWhole.disabled = true;
+                decimalCells.forEach(c => c.disabled = true);
+                countBtns.forEach(b => b.disabled = true);
+                actionBtns.forEach(b => b.disabled = true);
+
+                checkBtn.classList.add('hidden');
+                nextBtn.classList.remove('hidden');
+                nextBtn.focus();
+            } else {
+                // Коротке повідомлення, де саме помилка, без розкриття відповіді
+                if (!isCountCorrect) {
+                    showFeedback('Перевір Крок 1: скільки знаків має бути після коми?', false);
+                } else if (!isActionCorrect) {
+                    showFeedback('Перевір Крок 2: подивись на першу цифру, яку відкидаємо!', false);
+                } else {
+                    showFeedback('Перевір записані цифри в комірках (зайві комірки мають бути порожніми).', false);
+                }
+            }
+        }
+
+        // --- ПЕРЕМИКАННЯ РІВНІВ ---
+        levelBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.level = btn.dataset.level;
+
+                levelBtns.forEach(b => {
+                    b.classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+                    b.classList.add('border-slate-200', 'text-slate-700');
+                });
+                btn.classList.remove('border-slate-200', 'text-slate-700');
+                btn.classList.add('bg-blue-600', 'text-white', 'border-blue-600');
+
+                generateTask();
+            });
+        });
+
+        checkBtn.addEventListener('click', checkAnswer);
+        nextBtn.addEventListener('click', generateTask);
+
+        // Запуск першого завдання при завантаженні
+        window.onload = () => {
+            generateTask();
+        };
+    </script>
+</body>
+</html>
